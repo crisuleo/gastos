@@ -339,6 +339,16 @@ function catRow(k,v,cur,tot){const m=cmeta(k),open=openCat.has(k);let det='';
 const splitBar=(a,t)=>{const x=pctOf(a,t),y=100-x;return`<div class="split"><i style="width:${x}%;background:var(--n)">${x>=12?x+'%':''}</i><i style="width:${y}%;background:var(--c)">${y>=12?y+'%':''}</i></div>`};
 
 // ---------- inicio ----------
+function pieCard(cs,cur,tot){
+ const parts=cs.slice(0,6).map(([k,v])=>[k,v.t]),rest=cs.slice(6).reduce((t,[,v])=>t+v.t,0);if(rest>0)parts.push(['Otras',rest]);
+ const R=70,C=2*Math.PI*R;let off=0,segs='';
+ for(const[k,v]of parts){const len=v/tot*C,gap=parts.length>1?2:0;
+  segs+=`<circle cx="100" cy="100" r="${R}" fill="none" stroke="${cmeta(k)[2]}" stroke-width="28" stroke-dasharray="${Math.max(len-gap,.1)} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 100 100)"/>`;off+=len}
+ const num=(cur==='USD'?'US$ ':'$ ')+Math.round(tot).toLocaleString('es-AR');
+ const svg=`<svg viewBox="0 0 200 200" role="img" aria-label="Gasto del mes por categoría" style="width:min(68vw,250px);display:block;margin:4px auto 0">${segs}<text x="100" y="94" text-anchor="middle" font-size="12" style="fill:var(--mute)">Total</text><text x="100" y="116" text-anchor="middle" font-size="17" font-weight="700" style="fill:var(--ink);font-family:Sora,sans-serif">${num}</text></svg>`;
+ const lg=parts.map(([k,v])=>`<span style="display:flex;align-items:center;gap:8px;font-size:14px;min-width:0"><i style="width:10px;height:10px;border-radius:50%;background:${cmeta(k)[2]};flex:none"></i><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(k)}</span><b>${pctOf(v,tot)}%</b></span>`).join('');
+ return`<div class="card" data-go="stats" role="button" tabindex="0" style="cursor:pointer"><h2>Dónde se fue este mes</h2>${svg}<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin-top:14px">${lg}</div><p class="hint" style="margin:12px 0 0;text-align:center">Tocá para ver el detalle</p></div>`}
+
 function renderHome(){
  const vis=items.filter(g=>g.tipo!=='pago');
  if(!vis.length){$('home').innerHTML=`<div class="empty"><h3>Empecemos</h3>Tocá el botón <b>+</b> para cargar el primer gasto.</div>`;return}
@@ -348,8 +358,7 @@ function renderHome(){
  const card=(label,tot,list,usd,delta)=>{const n=part(list);return`<div class="hero" style="margin-bottom:10px"><small>${label}</small><b>${fmt(tot,cur)}</b>${delta||''}${usd?`<div style="font-size:13px;color:#bdb3a7;margin-top:4px">+ ${fmt(usd,'USD')} en dólares</div>`:''}${tot?splitBar(n,tot)+`<div class="legend"><span>${who('Nati')} ${fmt(n,cur)}</span><span>${who('Cris')} ${fmt(tot-n,cur)}</span></div>`:''}</div>`};
  const usdM=cur==='ARS'?sum(gastos('USD').filter(g=>inMes(g,cm))):0,usdA=cur==='ARS'?sum(gastos('USD')):0;
  const cs=Object.entries(byCat(gm)).sort((a,b)=>b[1].t-a[1].t);
- $('home').innerHTML=card('Este mes · '+mesLabel(cm),tm,gm,usdM,deltaTxt(tm,prev))+card('Total desde que empezaron',ta,ga,usdA,'')
-  +(cs.length?`<h2 class="sec">Dónde se fue este mes</h2>${cs.slice(0,4).map(([k,v])=>catRow(k,v,cur,tm)).join('')}${cs.length>4?`<button class="pill" data-go="stats" style="width:100%">Ver todas las categorías</button>`:''}`:'')
+ $('home').innerHTML=card('Este mes · '+mesLabel(cm),tm,gm,usdM,deltaTxt(tm,prev))+(cs.length?pieCard(cs,cur,tm):'')
   +`<h2 class="sec">Últimos movimientos</h2>${vis.slice(0,6).map(itemHTML).join('')}<button class="pill" data-go="lista" style="width:100%">Ver todos los gastos</button>`;
 }
 
@@ -394,7 +403,7 @@ function renderStats(){
 function renderSaldo(){
  let html=`<div class="card"><h2>Esta cuenta</h2><p class="hint">Este teléfono es de <b>${esc(me||'nadie todavía')}</b>. Los gastos nuevos se te atribuyen a vos por defecto.</p><div class="actions"><button class="btn ghost" id="meChg">Cambiar</button></div></div>
  <div class="card"><h2>Conexión</h2><p class="hint">Mandale este link a tu pareja por WhatsApp: al abrirlo en Safari queda conectada igual que vos.</p><div class="actions"><button class="btn" id="invCopy">Copiar link de invitación</button><button class="btn ghost" id="discon">Desconectar</button></div></div>
- <div class="card"><h2>Widget para el iPhone</h2><p class="hint">Muestra el gasto del mes y lo de cada uno en la pantalla de inicio. Hace falta la app gratuita Scriptable.</p><div class="actions"><button class="btn" id="widCopy">Copiar script del widget</button></div></div>`;
+ <div class="card"><h2>Widget para el iPhone</h2><p class="hint">Muestra lo gastado en el mes, cuánto fue de cada uno con su porcentaje y un gráfico por categorías (el grande agrega el detalle). Hace falta la app gratuita Scriptable.</p><div class="actions"><button class="btn" id="widCopy">Copiar script del widget</button></div></div>`;
  $('saldo').innerHTML=html+gemCard();
 }
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -534,32 +543,48 @@ $('toastWa').onclick=async()=>{const text=waText(toastG);$('toast').hidden=true;
 
 // ---------- widget de iPhone (app Scriptable) ----------
 const widgetFn=async()=>{
- const url=`https://firestore.googleapis.com/v1/projects/${PRJ}/databases/(default)/documents/pareja/${COD}/movs?pageSize=300&key=${KEY}&mask.fieldPaths=monto&mask.fieldPaths=mon&mask.fieldPaths=fecha&mask.fieldPaths=pago&mask.fieldPaths=div&mask.fieldPaths=pct&mask.fieldPaths=tipo`;
+ const url=`https://firestore.googleapis.com/v1/projects/${PRJ}/databases/(default)/documents/pareja/${COD}/movs?pageSize=300&key=${KEY}&mask.fieldPaths=monto&mask.fieldPaths=mon&mask.fieldPaths=fecha&mask.fieldPaths=div&mask.fieldPaths=pct&mask.fieldPaths=tipo&mask.fieldPaths=cat`;
+ const fam=config.widgetFamily||'large';
  const w=new ListWidget();w.backgroundColor=new Color('#1c1916');w.setPadding(14,14,14,14);
- const add=(t,size,col,bold)=>{const x=w.addText(t);x.textColor=new Color(col);x.font=bold?Font.boldSystemFont(size):Font.systemFont(size);x.minimumScaleFactor=0.6;x.lineLimit=1;return x};
+ const add=(p,t,size,col,bold)=>{const x=p.addText(t);x.textColor=new Color(col);x.font=bold?Font.boldSystemFont(size):Font.systemFont(size);x.minimumScaleFactor=0.6;x.lineLimit=1;return x};
  const val=f=>!f?null:f.doubleValue!==undefined?f.doubleValue:f.integerValue!==undefined?Number(f.integerValue):f.stringValue!==undefined?f.stringValue:null;
  const fm=v=>'$ '+Math.round(v).toLocaleString('es-AR');
+ const donut=(parts,tot,size)=>{const ctx=new DrawContext();ctx.size=new Size(size,size);ctx.opaque=false;ctx.respectScreenScale=true;
+  const R=size/2,r=R*0.58;let a0=-Math.PI/2;
+  for(const[p,col]of parts){const a1=a0+p/tot*2*Math.PI,e=Math.max(a0,a1-(parts.length>1?0.03:0)),st=Math.max(2,Math.ceil((e-a0)/0.05)),path=new Path();
+   for(let i=0;i<=st;i++){const a=a0+(e-a0)*i/st,pt=new Point(R+R*Math.cos(a),R+R*Math.sin(a));if(i)path.addLine(pt);else path.move(pt)}
+   for(let i=st;i>=0;i--){const a=a0+(e-a0)*i/st;path.addLine(new Point(R+r*Math.cos(a),R+r*Math.sin(a)))}
+   path.closeSubpath();ctx.setFillColor(new Color(col));ctx.addPath(path);ctx.fillPath();a0=a1}
+  return ctx.getImage()};
  try{
   let docs=[],tok='';
   do{const j=await new Request(url+(tok?'&pageToken='+tok:'')).loadJSON();if(j.error)throw new Error(j.error.message);docs=docs.concat(j.documents||[]);tok=j.nextPageToken||''}while(tok);
-  const d=new Date(),mes=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+  const d=new Date(),mes=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),cats={};
   let tot=0,n=0;
-  for(const doc of docs){const f=doc.fields||{};if((val(f.mon)||'ARS')!=='ARS')continue;const m=val(f.monto)||0;
-   if(val(f.tipo)==='pago')continue;
-   const dv=val(f.div),pc=val(f.pct),s=dv==='N'?1:dv==='C'?0:dv==='P'?(pc==null?50:pc)/100:.5;
-   if((val(f.fecha)||'').startsWith(mes)){tot+=m;n+=m*s}}
+  for(const doc of docs){const f=doc.fields||{};if((val(f.mon)||'ARS')!=='ARS'||val(f.tipo)==='pago')continue;
+   if(!(val(f.fecha)||'').startsWith(mes))continue;
+   const m=val(f.monto)||0,dv=val(f.div),pc=val(f.pct),s=dv==='N'?1:dv==='C'?0:dv==='P'?(pc==null?50:pc)/100:.5,k=val(f.cat)||'Otros';
+   tot+=m;n+=m*s;cats[k]=(cats[k]||0)+m}
   const c=tot-n,pct=v=>tot?Math.round(v/tot*100):0;
-  add('Gastos de '+d.toLocaleDateString('es-AR',{month:'long'}),12,'#bdb3a7');
-  add(fm(tot),26,'#f6f1ea',true);w.addSpacer(6);
-  add('Nati '+fm(n)+' · '+pct(n)+'%',14,'#ff8a66',true);
-  add('Cris '+fm(c)+' · '+pct(c)+'%',14,'#8fb0ff',true);
- }catch(e){add('Gastos',14,'#f6f1ea',true);add('No pude conectar',12,'#ff8a66')}
+  const top=Object.entries(cats).sort((a,b)=>b[1]-a[1]),parts=top.slice(0,6).map(([k,v])=>[k,v,COL[k]||'#888888']),rest=top.slice(6).reduce((t,[,v])=>t+v,0);
+  if(rest>0)parts.push(['Otras',rest,'#888888']);
+  const body=w.addStack();body.layoutHorizontally();body.centerAlignContent();
+  const left=body.addStack();left.layoutVertically();
+  add(left,'Gastos de '+d.toLocaleDateString('es-AR',{month:'long'}),12,'#bdb3a7');
+  add(left,fm(tot),fam==='small'?22:26,'#f6f1ea',true);left.addSpacer(6);
+  add(left,'Nati '+fm(n)+' · '+pct(n)+'%',13,'#ff8a66',true);
+  add(left,'Cris '+fm(c)+' · '+pct(c)+'%',13,'#8fb0ff',true);
+  if(fam!=='small'&&tot>0){body.addSpacer();const img=body.addImage(donut(parts.map(p=>[p[1],p[2]]),tot,300));img.imageSize=new Size(fam==='large'?130:112,fam==='large'?130:112)}
+  if(fam==='large'&&tot>0){w.addSpacer(12);
+   for(const[k,v,col]of parts){const row=w.addStack();row.centerAlignContent();const dot=add(row,'● ',12,col);add(row,k,13,'#f6f1ea');row.addSpacer();add(row,fm(v)+' · '+pct(v)+'%',13,'#bdb3a7');w.addSpacer(4)}}
+  if(!tot)add(w,'Todavía no hay gastos este mes',13,'#bdb3a7');
+ }catch(e){add(w,'Gastos',14,'#f6f1ea',true);add(w,'No pude conectar',12,'#ff8a66')}
  w.refreshAfterDate=new Date(Date.now()+900000);
- if(config.runsInWidget)Script.setWidget(w);else await w.presentMedium();
+ if(config.runsInWidget)Script.setWidget(w);else await(fam==='small'?w.presentSmall():fam==='medium'?w.presentMedium():w.presentLarge());
  Script.complete();
 };
 function widgetScript(){let c=null;try{c=JSON.parse(ls.get(cfgKey))}catch(e){}const k=ls.get(codeKey);if(!c||!k)return'';
- return`// Widget Gastos Nati y Cris\nconst PRJ=${JSON.stringify(c.projectId)},KEY=${JSON.stringify(c.apiKey)},COD=${JSON.stringify(k)};\n(${widgetFn.toString()})();\n`}
+ return`// Widget Gastos Nati y Cris\nconst PRJ=${JSON.stringify(c.projectId)},KEY=${JSON.stringify(c.apiKey)},COD=${JSON.stringify(k)},COL=${JSON.stringify(Object.fromEntries(CATD.map(x=>[x[0],x[2]])))};\n(${widgetFn.toString()})();\n`}
 
 // ---------- events ----------
 for(const el of[$('lista'),$('home')])el.addEventListener('click',e=>{const b=e.target.closest('.item');if(!b)return;const g=items.find(x=>x.id===b.dataset.id);if(!g)return;
