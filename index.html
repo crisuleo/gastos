@@ -175,7 +175,8 @@ label{display:block;font-size:13px;color:var(--mute);font-weight:600;margin:12px
  <form class="panel" id="form" autocomplete="off">
   <h2><span id="fTitle">Nuevo gasto</span><button type="button" class="x" id="fClose" aria-label="Cerrar">×</button></h2>
   <button type="button" class="scanbtn" id="scanBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span id="scanBtnTxt">Sacar foto o adjuntar factura</span></button>
-  <input type="file" id="scanFile" accept="image/*" hidden>
+  <input type="file" id="scanFile" accept="image/*,application/pdf" hidden>
+  <p class="hint" id="aiHint" hidden>Para que lea el monto sola, activá la lectura automática en <button type="button" class="linkb" id="goKey">Saldar</button>.</p>
   <div id="scanPrev" hidden><a id="scanLink" target="_blank" rel="noopener"><img id="scanImg" alt="Foto de la factura"></a><div><b id="scanMsg"></b><span id="scanSub"></span><br><button type="button" id="scanRm">Quitar foto</button></div></div>
   <label for="fMonto">Monto</label>
   <div class="amt">
@@ -237,6 +238,13 @@ main{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .tb i{display:block;width:100%;border-radius:8px 8px 3px 3px;background:var(--line);min-height:3px}.tb i.on{background:var(--acc)}
 .tb small{font-size:11px;color:var(--mute)}.tb b{font-size:11px;font-weight:600}
 </style>
+<style>
+#toast{position:fixed;left:16px;right:96px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:12;display:flex;align-items:center;gap:8px;background:var(--ink);color:var(--bg);border-radius:16px;padding:8px 8px 8px 14px;box-shadow:0 8px 24px #0004;font-size:14px;font-weight:600}
+#toast span{flex:none}#toast .wa{flex:1;border:0;border-radius:12px;background:#25d366;color:#0b2e18;font-weight:700;min-height:44px;padding:0 10px}
+#toast .x{border:0;background:none;color:var(--bg);font-size:22px;min-width:36px;min-height:44px}
+.linkb{border:0;background:none;color:var(--acc);font:inherit;font-weight:600;text-decoration:underline;padding:0;min-height:32px}
+</style>
+<div id="toast" hidden role="status"><span>✓ Guardado</span><button type="button" class="wa" id="toastWa">Avisar por WhatsApp</button><button type="button" class="x" id="toastX" aria-label="Cerrar">×</button></div>
 <div class="sheet" id="setup" role="dialog" aria-modal="true" aria-labelledby="setT">
  <div class="panel">
   <h2><span id="setT">Conectar la app</span></h2>
@@ -412,7 +420,9 @@ function renderSaldo(){
   <label for="ppMonto">Monto</label><div class="amt"><input class="in" id="ppMonto" inputmode="decimal" placeholder="0"><select class="in" id="ppMon" style="font-family:Inter;font-size:16px"><option value="ARS">$</option><option value="USD">US$</option></select></div>
   <label for="ppFrom">Quién pagó</label><select class="in" id="ppFrom"><option value="Cris">Cris le pagó a Nati</option><option value="Nati">Nati le pagó a Cris</option></select>
   <div class="actions"><button class="btn" id="ppSave">Registrar pago</button></div><div id="ppErr" style="color:#c8321f;font-size:14px;margin-top:8px"></div></div>`;
- html+=`<div class="card"><h2>Conexión</h2><p class="hint">Mandale este link a tu pareja por WhatsApp: al abrirlo en Safari queda conectada igual que vos.</p><div class="actions"><button class="btn" id="invCopy">Copiar link de invitación</button><button class="btn ghost" id="discon">Desconectar</button></div></div>`;
+ html+=`<div class="card"><h2>Conexión</h2><p class="hint">Mandale este link a tu pareja por WhatsApp: al abrirlo en Safari queda conectada igual que vos.</p><div class="actions"><button class="btn" id="invCopy">Copiar link de invitación</button><button class="btn ghost" id="discon">Desconectar</button></div></div>
+  <div class="card"><h2>Widget para el iPhone</h2><p class="hint">Muestra el gasto del mes y lo de cada uno en la pantalla de inicio. Hace falta la app gratuita Scriptable.</p><div class="actions"><button class="btn" id="widCopy">Copiar script del widget</button></div></div>`;
+ html+=gemCard();
  if(!has.ARS&&!has.USD)html=`<div class="empty"><h3>Están a mano</h3>Cuando carguen gastos, acá van a ver quién le debe a quién.</div>`+html;
  $('saldo').innerHTML=html;
 }
@@ -431,7 +441,7 @@ function openForm(g){
  $('fMonto').value=g?String(g.monto).replace('.',','):'';$('fDesc').value=g?g.desc:'';$('fCatSel').value=g?g.cat:'Supermercado';$('fFecha').value=g?g.fecha:today();
  form.mon=g?g.mon:(form.mon||'ARS');form.pago=g?g.pago:(me||form.pago||'Nati');form.div=g?g.div:'50';$('pct').value=g&&g.div==='P'?g.pct:50;
  setOpt('fMon',form.mon);setOpt('fPago',form.pago);setOpt('fDiv',form.div);$('pctBox').style.display=form.div==='P'?'block':'none';updPct();
- scan.tok++;scan.up=null;scan.fresh=null;scan.id=g&&g.foto?g.foto:null;touched.clear();
+ scan.tok++;scan.up=null;scan.fresh=null;scan.id=g&&g.foto?g.foto:null;touched.clear();$('aiHint').hidden=!!gemKey();
  if(scan.id)showPrev(scan.id,'Factura adjunta','Tocá la imagen para agrandarla');else hidePrev();
  $('sheet').classList.add('open');
 }
@@ -450,20 +460,50 @@ function showPrev(src,msg,sub){$('scanImg').src=src;$('scanLink').href='#';$('sc
 function hidePrev(){$('scanPrev').hidden=true;$('scanBtn').hidden=false;$('scanImg').removeAttribute('src');bigImg(false)}
 function dropAsset(){}
 function bigImg(on){$('scanPrev').style.flexWrap=on?'wrap':'';$('scanLink').style.width=on?'100%':'';$('scanImg').style.cssText=on?'width:100%;height:auto;max-height:60vh;object-fit:contain':'';$('scanImg').dataset.big=on?'1':''}
-function shrinkURL(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();
- im.onload=()=>{const k=Math.min(1,900/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);
-  cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);res(cv.toDataURL('image/jpeg',.6))};
+function shrinkURL(file,max=900,q=.6){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();
+ im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);
+  cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);res(cv.toDataURL('image/jpeg',q))};
  im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('img'))};im.src=u})}
 $('scanBtnTxt').textContent='Sacar foto o adjuntar factura';
 $('scanBtn').onclick=()=>{$('scanFile').value='';$('scanFile').click()};
 $('scanRm').onclick=()=>{scan.tok++;scan.id=null;hidePrev()};
 $('scanLink').addEventListener('click',e=>e.preventDefault());
 $('scanImg').addEventListener('click',()=>bigImg($('scanImg').dataset.big!=='1'));
+const PDFICON='data:image/svg+xml;utf8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="12" fill="#e8e1d6"/><text x="32" y="43" font-size="30" text-anchor="middle">📄</text></svg>');
+const fileB64=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(f)});
+function applyRead(o){const done=[],usd=o.moneda==='USD';
+ if(o.monto>0&&!touched.has('fMonto')){$('fMonto').value=String(o.monto).replace('.',',');done.push(fmt(o.monto,usd?'USD':'ARS'))}
+ if((o.moneda==='USD'||o.moneda==='ARS')&&!touched.has('mon')){form.mon=o.moneda;setOpt('fMon',o.moneda)}
+ if(o.descripcion&&!touched.has('fDesc'))$('fDesc').value=String(o.descripcion).slice(0,80);
+ if(o.categoria&&CATS.includes(o.categoria)&&!touched.has('fCatSel'))$('fCatSel').value=o.categoria;
+ if(/^\d{4}-\d\d-\d\d$/.test(o.fecha||'')&&o.fecha<=today()&&!touched.has('fFecha'))$('fFecha').value=o.fecha;
+ return done}
 $('scanFile').addEventListener('change',async()=>{
  const f=$('scanFile').files[0];if(!f)return;const tok=++scan.tok;$('err').textContent='';
- try{const u=await shrinkURL(f);if(tok!==scan.tok)return;scan.id=u;showPrev(u,'Foto adjunta','Se guarda con el gasto. Tocala para agrandar.')}
- catch(e){$('err').textContent='No pude leer esa foto.'}
+ const pdf=f.type==='application/pdf'||/\.pdf$/i.test(f.name),key=gemKey(),keep='Se guarda con el gasto. Tocala para agrandar.';
+ try{
+  let b64,mime;
+  if(pdf){
+   if(!key){$('err').textContent='Para leer PDF activá la lectura automática en Saldar.';return}
+   if(f.size>15e6){$('err').textContent='El PDF es muy pesado (máximo 15 MB).';return}
+   scan.id=null;showPrev(PDFICON,'Factura en PDF','Leyendo… (el PDF no se guarda con el gasto)');b64=await fileB64(f);mime='application/pdf'}
+  else{
+   let u;try{u=await shrinkURL(f)}catch(e){$('err').textContent='No pude leer esa foto.';return}
+   if(tok!==scan.tok)return;scan.id=u;showPrev(u,'Foto adjunta',key?'Leyendo la factura…':keep);
+   if(!key)return;b64=(await shrinkURL(f,1600,.8)).split(',')[1];mime='image/jpeg'}
+  if(tok!==scan.tok)return;
+  const o=await gemRead(key,mime,b64);if(tok!==scan.tok)return;
+  const done=applyRead(o);
+  $('scanMsg').textContent=pdf?'PDF leído':'Foto adjunta';
+  $('scanSub').textContent=done.length?'Leí '+done[0]+'. Revisá los datos antes de guardar.':'No encontré el monto. Completalo a mano.';
+ }catch(e){
+  if(tok!==scan.tok)return;
+  $('err').textContent=e.message==='KEY'||e.status===400||e.status===403?'La clave de Gemini no es válida. Revisala en Saldar.':e.status===429?'Llegaste al límite gratuito de Gemini. Probá en un minuto.':'No pude leer la factura. Completá los datos a mano.';
+  $('scanSub').textContent=pdf?'El PDF no se guarda con el gasto.':keep;
+ }
 });
+$('goKey').onclick=()=>{closeForm();setTab('saldo')};
+
 for(const[g,k]of[['fMon','mon'],['fPago','pago'],['fDiv','div']])$(g).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;form[k]=b.dataset.v;setOpt(g,b.dataset.v);if(k==='div')$('pctBox').style.display=b.dataset.v==='P'?'block':'none'});
 $('pct').addEventListener('input',updPct);
 $('fab').onclick=()=>openForm(null);
@@ -478,12 +518,79 @@ $('form').addEventListener('submit',async e=>{
  $('fSave').disabled=true;
  if(scan.up){$('err').textContent='Terminando de subir la foto…';await scan.up;$('err').textContent=''}
  const obj={foto:scan.id||null,id:editId||uid(),tipo:'gasto',monto:Math.round(monto*100)/100,mon:form.mon,desc,cat:$('fCatSel').value,fecha:$('fFecha').value||today(),pago:form.pago,div:form.div,pct:form.div==='P'?+$('pct').value:null,ts:prev?prev.ts:Date.now(),por:prev?prev.por:(me||'')};
- try{await save(obj);if(prev&&prev.foto&&prev.foto!==obj.foto)dropAsset(prev.foto);savedFoto=obj.foto;closeForm();$('form').reset()}catch(err){$('err').textContent='No se pudo guardar. Probá de nuevo.'}
+ try{await save(obj);if(prev&&prev.foto&&prev.foto!==obj.foto)dropAsset(prev.foto);savedFoto=obj.foto;if(!prev)showToast(obj);closeForm();$('form').reset()}catch(err){$('err').textContent='No se pudo guardar. Probá de nuevo.'}
  $('fSave').disabled=false;
 });
 $('fDel').onclick=async()=>{const b=$('fDel');if(!b.dataset.sure){b.dataset.sure='1';b.textContent='¿Seguro? Tocá de nuevo';return}
  const g=items.find(x=>x.id===editId);
  try{await del(editId);if(g&&g.foto)dropAsset(g.foto);if(scan.fresh===(g&&g.foto))scan.fresh=null;closeForm()}catch(e){$('err').textContent='No se pudo eliminar.'}};
+
+// ---------- lectura automática con Gemini ----------
+const gemKey=()=>ls.get('gastos-gem')||'';
+const GEM='https://generativelanguage.googleapis.com/v1beta/';
+async function gemModels(key){
+ const r=await fetch(GEM+'models?pageSize=200&key='+encodeURIComponent(key));
+ if(!r.ok){const e=new Error('models');e.status=r.status;throw e}
+ const all=((await r.json()).models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')&&/flash/.test(m.name)&&!/image|tts|live|audio|embed|robotics|computer|native|thinking/.test(m.name)).map(m=>m.name.replace('models/',''));
+ const stable=all.filter(n=>!/preview|exp/.test(n)),ver=n=>{const m=n.match(/(\d+(?:\.\d+)?)/);return m?parseFloat(m[1]):0};
+ return(stable.length?stable:all).sort((a,b)=>(/lite/.test(b)-/lite/.test(a))||ver(b)-ver(a)||b.localeCompare(a))}
+async function gemRead(key,mime,b64){
+ const body={contents:[{parts:[{text:`Leé esta factura, ticket o comprobante de pago de Argentina y devolvé los datos en JSON. "monto": el total final a pagar, como número (en Argentina el punto separa miles y la coma los decimales). "moneda": ARS o USD. "descripcion": comercio o servicio en pocas palabras, por ejemplo "Coto" o "Edenor luz". "categoria": la que mejor encaje de esta lista: ${CATS.join(', ')}. "fecha": fecha de emisión en formato AAAA-MM-DD, o null si no se ve.`},{inline_data:{mime_type:mime,data:b64}}]}],
+  generationConfig:{temperature:0,responseMimeType:'application/json',responseSchema:{type:'OBJECT',properties:{monto:{type:'NUMBER'},moneda:{type:'STRING',enum:['ARS','USD']},descripcion:{type:'STRING'},categoria:{type:'STRING',enum:CATS},fecha:{type:'STRING',nullable:true}},required:['monto']}}};
+ let last=0;
+ const tryM=async m=>{const r=await fetch(`${GEM}models/${m}:generateContent?key=${encodeURIComponent(key)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(r.ok){const j=await r.json(),t=((j.candidates||[])[0]||{}).content;const txt=t&&(t.parts||[]).map(p=>p.text||'').join('').replace(/^\s*```(?:json)?|```\s*$/g,'');
+   if(txt){try{const o=JSON.parse(txt);ls.set('gastos-gemmodel',m);return o}catch(e){}}last=0;return null}
+  const tx=await r.text();if(r.status===400&&/API key/i.test(tx))throw new Error('KEY');last=r.status;return null};
+ const saved=ls.get('gastos-gemmodel');let out=saved?await tryM(saved):null;
+ if(!out){for(const m of(await gemModels(key)).filter(x=>x!==saved).slice(0,4)){out=await tryM(m);if(out)break}}
+ if(!out){const e=new Error('FAIL');e.status=last;throw e}
+ return out}
+function gemCard(){const on=!!gemKey();
+ return`<div class="card"><h2>Lectura automática de facturas</h2>${on?`<p class="hint">Activada ✓ Al adjuntar una foto, captura o PDF, completa monto, comercio, categoría y fecha. Revisá siempre los datos antes de guardar.</p><div class="actions"><button class="btn ghost" id="gemDel">Quitar clave</button></div>`:`<p class="hint">Usa Gemini de Google, gratis. 1) Entrá a aistudio.google.com con tu cuenta de Google. 2) Tocá Get API key y creá una clave. 3) Pegala acá. Cada uno la configura en su teléfono. En el plan gratuito, Google puede usar lo que le envíes para mejorar sus productos.</p><input class="in" id="gemKey" placeholder="Pegá tu clave (empieza con AIza)" autocapitalize="off" autocorrect="off" spellcheck="false" style="font-size:16px;font-family:Inter"><div class="actions" style="margin-top:10px"><button class="btn" id="gemSave">Guardar clave</button></div>`}</div>`}
+
+// ---------- aviso por WhatsApp ----------
+function waText(g){const cur=pcur(g),sn=shareN(g),{b}=balances(),v=Math.round(b[cur]*100)/100;
+ const dv=g.div==='N'?'solo de Nati':g.div==='C'?'solo de Cris':g.div==='P'?`Nati ${Math.round(sn*100)}% / Cris ${100-Math.round(sn*100)}%`:'50/50';
+ const saldo=Math.abs(v)<.01?'están a mano':(v>0?'Cris le debe a Nati ':'Nati le debe a Cris ')+fmt(Math.abs(v),cur);
+ return`🧾 ${g.pago} pagó ${g.desc}: ${fmt(g.monto,g.mon)}\n${cmeta(g.cat)[1]} ${g.cat} · ${dv}\nSaldo: ${saldo}`}
+let toastT=null,toastG=null;
+function showToast(g){toastG=g;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').hidden=true},10000)}
+$('toastX').onclick=()=>{$('toast').hidden=true};
+$('toastWa').onclick=async()=>{const text=waText(toastG);$('toast').hidden=true;
+ try{if(navigator.share){await navigator.share({text});return}}catch(e){if(e&&e.name==='AbortError')return}
+ location.href='https://wa.me/?text='+encodeURIComponent(text)};
+
+// ---------- widget de iPhone (app Scriptable) ----------
+const widgetFn=async()=>{
+ const url=`https://firestore.googleapis.com/v1/projects/${PRJ}/databases/(default)/documents/pareja/${COD}/movs?pageSize=300&key=${KEY}&mask.fieldPaths=monto&mask.fieldPaths=mon&mask.fieldPaths=fecha&mask.fieldPaths=pago&mask.fieldPaths=div&mask.fieldPaths=pct&mask.fieldPaths=tipo`;
+ const w=new ListWidget();w.backgroundColor=new Color('#1c1916');w.setPadding(14,14,14,14);
+ const add=(t,size,col,bold)=>{const x=w.addText(t);x.textColor=new Color(col);x.font=bold?Font.boldSystemFont(size):Font.systemFont(size);x.minimumScaleFactor=0.6;x.lineLimit=1;return x};
+ const val=f=>!f?null:f.doubleValue!==undefined?f.doubleValue:f.integerValue!==undefined?Number(f.integerValue):f.stringValue!==undefined?f.stringValue:null;
+ const fm=v=>'$ '+Math.round(v).toLocaleString('es-AR');
+ try{
+  let docs=[],tok='';
+  do{const j=await new Request(url+(tok?'&pageToken='+tok:'')).loadJSON();if(j.error)throw new Error(j.error.message);docs=docs.concat(j.documents||[]);tok=j.nextPageToken||''}while(tok);
+  const d=new Date(),mes=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+  let tot=0,n=0,bal=0;
+  for(const doc of docs){const f=doc.fields||{};if((val(f.mon)||'ARS')!=='ARS')continue;const m=val(f.monto)||0,pago=val(f.pago);
+   if(val(f.tipo)==='pago'){bal+=pago==='Nati'?m:-m;continue}
+   const dv=val(f.div),pc=val(f.pct),s=dv==='N'?1:dv==='C'?0:dv==='P'?(pc==null?50:pc)/100:.5;
+   bal+=(pago==='Nati'?m:0)-m*s;
+   if((val(f.fecha)||'').startsWith(mes)){tot+=m;n+=m*s}}
+  const c=tot-n,pct=v=>tot?Math.round(v/tot*100):0;
+  add('Gastos de '+d.toLocaleDateString('es-AR',{month:'long'}),12,'#bdb3a7');
+  add(fm(tot),26,'#f6f1ea',true);w.addSpacer(6);
+  add('Nati '+fm(n)+' · '+pct(n)+'%',14,'#ff8a66',true);
+  add('Cris '+fm(c)+' · '+pct(c)+'%',14,'#8fb0ff',true);w.addSpacer(6);
+  add(Math.abs(bal)<1?'Están a mano':bal>0?'Cris le debe '+fm(bal):'Nati le debe '+fm(-bal),12,'#f2b134');
+ }catch(e){add('Gastos',14,'#f6f1ea',true);add('No pude conectar',12,'#ff8a66')}
+ w.refreshAfterDate=new Date(Date.now()+900000);
+ if(config.runsInWidget)Script.setWidget(w);else await w.presentMedium();
+ Script.complete();
+};
+function widgetScript(){let c=null;try{c=JSON.parse(ls.get(cfgKey))}catch(e){}const k=ls.get(codeKey);if(!c||!k)return'';
+ return`// Widget Gastos Nati y Cris\nconst PRJ=${JSON.stringify(c.projectId)},KEY=${JSON.stringify(c.apiKey)},COD=${JSON.stringify(k)};\n(${widgetFn.toString()})();\n`}
 
 // ---------- events ----------
 for(const el of[$('lista'),$('home')])el.addEventListener('click',e=>{const b=e.target.closest('.item');if(!b)return;const g=items.find(x=>x.id===b.dataset.id);if(!g)return;
@@ -507,6 +614,11 @@ $('saldo').addEventListener('click',async e=>{
  if(e.target.id==='invCopy'){let c=null;try{c=JSON.parse(ls.get(cfgKey))}catch(x){}const k=ls.get(codeKey);if(!c||!k)return;
   const url=location.origin+location.pathname+'#cfg='+btoa(unescape(encodeURIComponent(JSON.stringify({c,k}))));
   try{await navigator.clipboard.writeText(url);e.target.textContent='¡Link copiado!'}catch(x){prompt('Copiá este link',url)}return}
+ if(e.target.id==='gemSave'){const k=$('gemKey').value.trim();if(!/^AIza[\w-]{20,}$/.test(k)){e.target.textContent='Esa clave no parece válida';return}
+  e.target.textContent='Verificando…';try{await gemModels(k)}catch(x){e.target.textContent='Clave no válida, revisala';return}
+  ls.set('gastos-gem',k);try{localStorage.removeItem('gastos-gemmodel')}catch(x){}renderSaldo();return}
+ if(e.target.id==='gemDel'){try{localStorage.removeItem('gastos-gem');localStorage.removeItem('gastos-gemmodel')}catch(x){}renderSaldo();return}
+ if(e.target.id==='widCopy'){const t=widgetScript();if(!t)return;try{await navigator.clipboard.writeText(t);e.target.textContent='¡Script copiado!'}catch(x){prompt('Copiá este script',t)}return}
  if(e.target.id==='discon'){if(e.target.dataset.sure){try{localStorage.removeItem(cfgKey);localStorage.removeItem(codeKey)}catch(x){}location.reload()}else{e.target.dataset.sure='1';e.target.textContent='¿Seguro? Tocá de nuevo'}return}
  if(e.target.id==='ppSave'){const a=parseAmt($('ppMonto').value);if(!(a>0)){$('ppErr').textContent='Poné un monto válido.';return}
   e.target.disabled=true;try{await addPago($('ppFrom').value,a,$('ppMon').value)}catch(err){$('ppErr').textContent='No se pudo guardar.';e.target.disabled=false}}
